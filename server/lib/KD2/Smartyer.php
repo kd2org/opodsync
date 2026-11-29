@@ -569,26 +569,34 @@ class Smartyer
 
 		$compiled = $prefix . $compiled;
 
+		// The file name must be random to avoid race conditions
+		$tmp_file = sprintf('%s.%s.tmp', $this->compiled_template_path, md5(random_bytes(6)));
+
 		// Write to temporary file
-		file_put_contents($this->compiled_template_path . '.tmp', $compiled);
+		file_put_contents($tmp_file, $compiled);
 
 		$out = false;
 
 		// We can catch most errors in the first run
 		try {
-			extract($this->variables, EXTR_REFS);
+			// Extract variables in a function so our variables stay separate
+			$run = function (string $tmp_file) {
+				extract($this->variables, EXTR_REFS | EXTR_SKIP);
 
-			ob_start();
+				ob_start();
 
-			include $this->compiled_template_path . '.tmp';
+				include $tmp_file;
 
-			$out = ob_get_clean();
+				return ob_get_clean();
+			};
+
+			$out = $run($tmp_file);
 		}
 		catch (Exception $e) {
 			ob_end_clean();
 
 			if ($e instanceof Smartyer_Exception
-				|| $e->getFile() !== $this->compiled_template_path . '.tmp') {
+				|| $e->getFile() !== $tmp_file) {
 				throw $e;
 			}
 
@@ -606,7 +614,7 @@ class Smartyer
 		}
 
 		// Atomic update if everything worked, destination will be overwritten
-		rename($this->compiled_template_path . '.tmp', $this->compiled_template_path);
+		rename($tmp_file, $this->compiled_template_path);
 
 		unset($compiled, $code);
 

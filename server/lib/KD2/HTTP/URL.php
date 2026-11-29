@@ -72,22 +72,28 @@ class URL
 
 		$host = idn_to_ascii($host);
 
-		static $allowed_hosts = [];
+		static $hosts_cache = [];
 
-		if (!array_key_exists($host, $allowed_hosts)) {
+		if (!array_key_exists($host, $hosts_cache)) {
 			$records = @dns_get_record($host, DNS_AAAA | DNS_A);
 			$found = null;
+			$count = 0;
 
 			foreach ($records ?: [] as $record) {
 				$ip = $record['ip'] ?? ($record['ipv6'] ?? null);
 
+				if (!$ip) {
+					// Ignore CNAME results
+					continue;
+				}
+
 				// Normalise IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1) so the private check applies.
-				if ($ip && preg_match('/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i', $ip, $m)) {
+				if (preg_match('/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i', $ip, $m)) {
 					$ip = $m[1];
 				}
 
-				if (!$ip || !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-					$found = $ip ?: '[no IP found]';
+				if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+					$found = $ip;
 					break;
 				}
 
@@ -100,9 +106,11 @@ class URL
 						break;
 					}
 				}
+
+				$count++;
 			}
 
-			$hosts_cache[$host] = $found ?? '[no IP found]';
+			$hosts_cache[$host] = !$count ? '[no IP found]' : $found;
 		}
 
 		// Don't allow to make requests to localhost or internal networks
@@ -256,8 +264,13 @@ class URL
 		// Host name must be lowercase
 		$host = strtolower(trim($host));
 
+		// Just in case the host has the port
+		if ($h = parse_url($host, PHP_URL_HOST)) {
+			$host = $h;
+		}
+
 		// Host name MUST be less than 255 bytes
-		if (strlen($host) > 255) {
+		if (!$host || strlen($host) > 255) {
 			return 'host.invalid';
 		}
 		// The host can come from the user
