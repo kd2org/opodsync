@@ -371,7 +371,7 @@ class GPodder
 				printf("Updating %s\n", $row->url);
 			}
 			else {
-				printf("<h4>Updating %s</h4>", $row->url);
+				printf("<h4>Updating %s…</h4>", htmlspecialchars(parse_url($row->url, PHP_URL_HOST)));
 				echo str_pad(' ', 4096);
 				flush();
 			}
