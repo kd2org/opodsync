@@ -270,6 +270,12 @@ class API
 				throw new APIException('Invalid token', 400);
 			}
 
+			// Some clients (e.g. AntennaPod) send back the session cookie from the
+			// login/v2 call, so a session may already be active here
+			if (session_status() === PHP_SESSION_ACTIVE) {
+				session_write_close();
+			}
+
 			session_id($_POST['token']);
 			session_start();
 

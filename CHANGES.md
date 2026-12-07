@@ -1,6 +1,7 @@
 ## 0.6.1
 
 * Validate user-supplied feed URLs are not SSRF attacks before fetching (thanks @Peter Wilfahrt)
+* Fix: NextCloud login flow v2 poll returned HTTP 500 when the client sent back its session cookie (AntennaPod), see #104
 
 ## 0.6.0
 
